@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String         @id @default(cuid())
+  email              String         @unique
+  name               String
+  passwordHash       String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  role               Role           @default(CUSTOMER)
+  // IANA timezone. For providers, working hours are wall-clock times in this zone.
+  timezone           String         @default("Africa/Nairobi")
+  Availability       Availability[]
+  timeOff            TimeOff[]
+  bookingsAsCustomer Booking[]      @relation("CustomerBookings")
+  bookingsAsProvider Booking[]      @relation("ProviderBookings")
+  services           Service[]
+}
+
+model Service {
+  id              String    @id @default(cuid())
+  name            String
+  description     String?
+  durationMinutes Int
+  price           Int
+  currency        String    @default("KES")
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  providerId      String
+  bookings        Booking[]
+  provider        User      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId])
+}
+
+model Booking {
+  id             String        @id @default(cuid())
+  startsAt       DateTime
+  endsAt         DateTime
+  status         BookingStatus @default(CONFIRMED)
+  notes          String?
+  priceAtBooking Int
+  cancelledAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  customerId     String
+  providerId     String
+  serviceId      String
+  customer       User          @relation("CustomerBookings", fields: [customerId], references: [id])
+  provider       User          @relation("ProviderBookings", fields: [providerId], references: [id])
+  service        Service       @relation(fields: [serviceId], references: [id])
+
+  @@index([customerId])
+  @@index([providerId, startsAt])
+}
+
+/// Working hours. dayOfWeek: 0 = Sunday ... 6 = Saturday; times are "HH:mm" in the provider's timezone.
+/// A day may have several rows: the gap between two rows is a break (09:00-12:00 + 13:00-17:00).
+/// A day with no rows is a day off.
+model Availability {
+  id         String @id @default(cuid())
+  dayOfWeek  Int
+  startTime  String
+  endTime    String
+  providerId String
+  User       User   @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, dayOfWeek])
+}
+
+/// Whole days off (holidays, vacation): an inclusive range of calendar dates in the provider's timezone.
+model TimeOff {
+  id         String   @id @default(cuid())
+  providerId String
+  startDate  DateTime @db.Date
+  endDate    DateTime @db.Date
+  reason     String?
+  createdAt  DateTime @default(now())
+  provider   User     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, startDate, endDate])
+}
+
+enum Role {
+  CUSTOMER
+  PROVIDER
+  ADMIN
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+  PENDING
+  COMPLETED
+  NO_SHOW
+}
+
+
