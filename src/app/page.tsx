@@ -1,9 +1,4 @@
-import {
-  CalendarCheck,
-  CalendarDays,
-  MousePointerClick,
-  Store,
-} from "lucide-react";
+import { CalendarDays, MousePointerClick, Store } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import ServiceBrowser from "@/components/ServiceBrowser";

@@ -53,7 +53,7 @@ export default function HeaderNav({ user }: { user: NavUser }) {
         aria-current={active ? "page" : undefined}
         className={cn(
           "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-          active ? "bg-brand-soft text-brand" : "text-muted hover:bg-surface-2 hover:text-fg",
+          active ? "bg-brand text-brand-fg shadow-sm" : "text-muted hover:bg-surface-2 hover:text-fg",
         )}
       >
         {item.icon}
@@ -89,14 +89,14 @@ export default function HeaderNav({ user }: { user: NavUser }) {
                 {user.role !== "CUSTOMER" && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand">{user.role === "ADMIN" ? "Admin" : "Provider"}</span>}
               </span>
               <form action={logoutAction}>
-                <button className={buttonClass({ variant: "secondary", size: "sm" })}>
+                <button className={buttonClass({ size: "sm" })}>
                   <LogOut className="size-4" aria-hidden /> Sign out
                 </button>
               </form>
             </>
           ) : (
             <>
-              <Link href="/login" className={buttonClass({ variant: "ghost", size: "sm" })}>Sign in</Link>
+              <Link href="/login" className={buttonClass({ size: "sm" })}>Sign in</Link>
               <Link href="/register" className={buttonClass({ size: "sm" })}>Get started</Link>
             </>
           )}
@@ -121,12 +121,12 @@ export default function HeaderNav({ user }: { user: NavUser }) {
               <>
                 <p className="px-3 text-sm text-muted">Signed in as {user.name}</p>
                 <form action={logoutAction}>
-                  <button className={buttonClass({ variant: "secondary", full: true })}>Sign out</button>
+                  <button className={buttonClass({ full: true })}>Sign out</button>
                 </form>
               </>
             ) : (
               <>
-                <Link href="/login" onClick={() => setOpen(false)} className={buttonClass({ variant: "secondary", full: true })}>Sign in</Link>
+                <Link href="/login" onClick={() => setOpen(false)} className={buttonClass({ full: true })}>Sign in</Link>
                 <Link href="/register" onClick={() => setOpen(false)} className={buttonClass({ full: true })}>Get started</Link>
               </>
             )}
