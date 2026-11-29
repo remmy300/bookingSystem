@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { badRequest, guard, handleError, readJson } from "@/lib/http";
 import { createBooking, listCustomerBookings } from "@/lib/bookingService";
+import { notifyBooking } from "@/lib/notifications";
 import { createBookingSchema } from "@/schemas/booking";
 
 /** GET /api/bookings: the signed-in user's bookings (as a customer). */
@@ -19,7 +20,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return badRequest(parsed.error);
 
   try {
-    return NextResponse.json(await createBooking(user.id, parsed.data), { status: 201 });
+    const booking = await createBooking(user.id, parsed.data);
+    after(() => notifyBooking(booking.id, "created")); // runs once the response has been sent
+    return NextResponse.json(booking, { status: 201 });
   } catch (error) {
     return handleError(error);
   }

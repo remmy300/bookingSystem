@@ -15,6 +15,7 @@ export type ManagedService = {
   price: number;
   currency: string;
   isActive: boolean;
+  requiresApproval: boolean;
   bookingCount: number;
 };
 
@@ -44,6 +45,7 @@ function ServiceForm({ initial, onDone }: { initial: ManagedService | null; onDo
         durationMinutes: f.get("durationMinutes"),
         price: f.get("price"),
         currency: f.get("currency"),
+        requiresApproval: f.get("requiresApproval") === "on",
       }),
     });
     setPending(false);
@@ -86,6 +88,13 @@ function ServiceForm({ initial, onDone }: { initial: ManagedService | null; onDo
           </Field>
         </div>
       </div>
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" name="requiresApproval" defaultChecked={initial?.requiresApproval} className="mt-0.5 size-4 accent-brand" />
+        <span>
+          <span className="font-medium">Approve each booking myself</span>
+          <span className="block text-muted">New requests wait for you to confirm them. The time is held meanwhile.</span>
+        </span>
+      </label>
       <div className="flex justify-end gap-3 pt-2">
         <Button type="button" variant="secondary" onClick={onDone} disabled={pending}>Cancel</Button>
         <Button type="submit" loading={pending}>{initial ? "Save changes" : "Add service"}</Button>
@@ -142,6 +151,7 @@ export default function ServiceManager({ services }: { services: ManagedService[
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-semibold">{s.name}</h3>
                   {s.isActive ? <Badge tone="success">Live</Badge> : <Badge>Archived</Badge>}
+                  {s.requiresApproval && <Badge tone="warning">Needs approval</Badge>}
                 </div>
                 {s.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{s.description}</p>}
                 <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">

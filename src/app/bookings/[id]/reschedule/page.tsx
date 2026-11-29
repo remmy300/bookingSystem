@@ -20,7 +20,7 @@ async function Reschedule({ params }: { params: Promise<{ id: string }> }) {
   if (!booking) notFound();
 
   // Only upcoming, active bookings can move.
-  if (booking.status === "CANCELLED" || booking.startsAt <= new Date()) redirect("/bookings");
+  if ((booking.status !== "CONFIRMED" && booking.status !== "PENDING") || booking.startsAt <= new Date()) redirect("/bookings");
 
   const provider = await prisma.user.findUniqueOrThrow({ where: { id: booking.providerId }, select: { name: true, timezone: true } });
 
@@ -30,6 +30,7 @@ async function Reschedule({ params }: { params: Promise<{ id: string }> }) {
       signedIn
       bookingId={booking.id}
       currentStartsAt={booking.startsAt.toISOString()}
+      requiresApproval={booking.service.requiresApproval}
       timeZone={provider.timezone}
       service={{
         id: booking.service.id,

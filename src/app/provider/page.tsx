@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, CheckCircle2, Circle, Scissors } from "lucide-react";
+import { CalendarClock, CalendarDays, CheckCircle2, Circle, Hourglass, Scissors } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -49,7 +49,9 @@ async function Dashboard() {
   const now = new Date();
   const today = localDate(now, profile.timezone);
   const weekAhead = new Date(now.getTime() + 7 * 86_400_000);
-  const live = rows.filter((b) => b.status !== "CANCELLED" && b.endsAt > now);
+  const upcoming = rows.filter((b) => b.endsAt > now);
+  const live = upcoming.filter((b) => b.status === "CONFIRMED");
+  const pendingCount = upcoming.filter((b) => b.status === "PENDING" && b.startsAt > now).length;
 
   const todayCount = live.filter((b) => localDate(b.startsAt, profile.timezone) === today).length;
   const weekCount = live.filter((b) => b.startsAt < weekAhead).length;
@@ -67,7 +69,8 @@ async function Dashboard() {
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat icon={<Hourglass className="size-5" />} label="Awaiting your approval" value={pendingCount} />
         <Stat icon={<CalendarDays className="size-5" />} label="Appointments today" value={todayCount} />
         <Stat icon={<CalendarClock className="size-5" />} label="Next 7 days" value={weekCount} />
         <Stat icon={<Scissors className="size-5" />} label="Live services" value={activeServices} />

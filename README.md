@@ -41,6 +41,31 @@ Register a normal account at `/register` to try the customer side.
 The "Continue with Google" button appears on `/login` and `/register` only when both are set. A Google account with a verified email
 signs into the existing account with that email, or creates one (role chosen on `/register`, otherwise customer).
 
+## Booking statuses
+
+```
+PENDING ──confirm──► CONFIRMED ──(after it starts)──► COMPLETED ⇄ NO_SHOW
+   └────────cancel───────┴──► CANCELLED
+```
+
+A service with "Approve each booking myself" creates `PENDING` bookings (the slot is held); others are `CONFIRMED` at once.
+The rules live in `src/lib/bookingStatus.ts`. Providers use `POST /api/bookings/:id/status` with `{action: "confirm" | "complete" | "no_show"}`;
+cancelling or declining is `DELETE /api/bookings/:id`.
+
+## Email notifications (Resend)
+
+Set `RESEND_API_KEY` in `.env` (see `.env.example` for `EMAIL_FROM` and `APP_URL`).
+
+| Event | Customer | Provider |
+| --- | --- | --- |
+| Booked (or requested) | yes | yes |
+| Provider approves | yes | |
+| Rescheduled | yes | yes |
+| Cancelled or declined | yes | yes |
+
+Templates: `src/lib/email/templates.ts`. Sending: `src/lib/notifications.ts`, scheduled with `after()` from the API routes,
+so a mail failure never fails a booking; it is logged as `[email] ...` in the server terminal. Reminders are not built yet.
+
 ## How double-booking is prevented
 
 1. **Server-side slot check.** The server recomputes the genuinely open slots (working hours, breaks, days off, lead time,

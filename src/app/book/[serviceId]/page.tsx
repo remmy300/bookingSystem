@@ -36,6 +36,7 @@ async function Flow({
       signedIn={!!session?.user}
       timeZone={service.provider.timezone}
       initialStart={initialStart}
+      requiresApproval={service.requiresApproval}
       service={{
         id: service.id,
         name: service.name,

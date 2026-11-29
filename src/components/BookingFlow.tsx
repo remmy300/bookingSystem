@@ -52,10 +52,12 @@ type Props = {
   currentStartsAt?: string;
   /** A previously chosen slot (e.g. restored after signing in). */
   initialStart?: string;
+  /** The provider confirms each request before it is final. */
+  requiresApproval?: boolean;
 };
 
 type Days = Record<string, string[]>;
-type Done = { startsAt: string; endsAt: string };
+type Done = { startsAt: string; endsAt: string; pending: boolean };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HORIZON_MONTHS = 3;
@@ -187,6 +189,7 @@ export default function BookingFlow({
   bookingId,
   currentStartsAt,
   initialStart,
+  requiresApproval,
 }: Props) {
   const router = useRouter();
   const today = useMemo(() => localDay(new Date(), timeZone), [timeZone]);
@@ -334,7 +337,7 @@ export default function BookingFlow({
 
       if (res.ok) {
         const b = await res.json();
-        setDone({ startsAt: b.startsAt, endsAt: b.endsAt });
+        setDone({ startsAt: b.startsAt, endsAt: b.endsAt, pending: b.status === "PENDING" });
         router.refresh();
         return;
       }
@@ -367,9 +370,17 @@ export default function BookingFlow({
           <CheckCircle2 className="size-8" aria-hidden />
         </div>
         <h2 className="text-2xl font-semibold">
-          {mode === "create" ? "You are booked!" : "Booking rescheduled"}
+          {done.pending
+            ? "Request sent"
+            : mode === "create"
+              ? "You are booked!"
+              : "Booking rescheduled"}
         </h2>
-        <p className="mt-1 text-muted">We have saved your appointment.</p>
+        <p className="mt-1 text-muted">
+          {done.pending
+            ? `${service.providerName} needs to confirm it. The time is held for you meanwhile.`
+            : "We have saved your appointment."}
+        </p>
         <dl className="mx-auto mt-6 max-w-sm divide-y divide-line rounded-xl border border-line text-left text-sm">
           <div className="flex justify-between gap-4 px-4 py-3">
             <dt className="text-muted">Service</dt>
@@ -396,6 +407,9 @@ export default function BookingFlow({
           </div>
         </dl>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+          {/* Only offer calendar links once the appointment is certain. */}
+          {!done.pending && (
+          <>
           <a
             href={googleCalendarUrl(service.name, done.startsAt, done.endsAt, `With ${service.providerName}`, timeZone)}
             target="_blank"
@@ -411,6 +425,8 @@ export default function BookingFlow({
           >
             Apple / Outlook (.ics)
           </a>
+          </>
+          )}
           <Link href="/bookings" className={buttonClass()}>
             View my bookings
           </Link>
@@ -677,6 +693,12 @@ export default function BookingFlow({
               <div className="mt-4">
                 <Alert>{error}</Alert>
               </div>
+            )}
+
+            {requiresApproval && (
+              <p className="mt-3 text-sm text-muted">
+                This is a request: {service.providerName} confirms it before it is final.
+              </p>
             )}
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">

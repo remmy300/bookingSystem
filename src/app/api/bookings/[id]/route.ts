@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { badRequest, guard, handleError, readJson } from "@/lib/http";
 import {
   cancelBooking,
   getBookingForCustomer,
   rescheduleBooking,
 } from "@/lib/bookingService";
+import { notifyBooking } from "@/lib/notifications";
 import { rescheduleSchema } from "@/schemas/booking";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -29,9 +30,9 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (!parsed.success) return badRequest(parsed.error);
 
   try {
-    return NextResponse.json(
-      await rescheduleBooking(user.id, (await params).id, parsed.data.startsAt),
-    );
+    const booking = await rescheduleBooking(user.id, (await params).id, parsed.data.startsAt);
+    after(() => notifyBooking(booking.id, "rescheduled"));
+    return NextResponse.json(booking);
   } catch (error) {
     return handleError(error);
   }
@@ -42,7 +43,9 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   const { user, response } = await guard();
   if (response) return response;
   try {
-    return NextResponse.json(await cancelBooking(user.id, (await params).id));
+    const booking = await cancelBooking(user.id, (await params).id);
+    after(() => notifyBooking(booking.id, "cancelled", user.id));
+    return NextResponse.json(booking);
   } catch (error) {
     return handleError(error);
   }

@@ -15,7 +15,7 @@
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
-    "test": "tsx --test src/lib/*.test.ts"
+    "test": "tsx --test src/lib/*.test.ts src/lib/email/*.test.ts"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
@@ -27,6 +27,7 @@
     "next-auth": "^5.0.0-beta.32",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "resend": "^6.41.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

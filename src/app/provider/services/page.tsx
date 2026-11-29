@@ -20,6 +20,7 @@ async function Services() {
         price: s.price,
         currency: s.currency,
         isActive: s.isActive,
+        requiresApproval: s.requiresApproval,
         bookingCount: s._count.bookings,
       }))}
     />

@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { allowedActions, RESULT, type StatusAction } from "@/lib/bookingStatus";
 import { prisma } from "@/lib/prisma";
 import { datesInMonth, dayOfWeek, generateSlots, localDate } from "@/lib/slots";
 
@@ -240,7 +241,8 @@ export async function createBooking(
             endsAt: new Date(
               input.startsAt.getTime() + service.durationMinutes * 60_000,
             ),
-            status: "CONFIRMED",
+            // The slot is held either way: PENDING also counts as taken.
+            status: service.requiresApproval ? "PENDING" : "CONFIRMED",
             notes: input.notes,
             priceAtBooking: service.price,
           },
@@ -298,6 +300,8 @@ export async function rescheduleBooking(
         return tx.booking.update({
           where: { id: booking.id },
           data: {
+            // The provider approved the old time, not this one, so ask again.
+            status: booking.service.requiresApproval ? "PENDING" : booking.status,
             startsAt: newStartsAt,
             endsAt: new Date(
               newStartsAt.getTime() + booking.service.durationMinutes * 60_000,
@@ -319,25 +323,52 @@ export async function rescheduleBooking(
   }
 }
 
-/** Cancel a booking. The customer or the provider it belongs to may do so, until it starts. */
-export async function cancelBooking(actorId: string, bookingId: string) {
+/** Apply a status action, if the rules in bookingStatus.ts allow it for this person right now. */
+export async function changeBookingStatus(
+  actorId: string,
+  bookingId: string,
+  action: StatusAction,
+) {
   const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
-  if (
-    !booking ||
-    (booking.customerId !== actorId && booking.providerId !== actorId)
-  ) {
+  const actor =
+    booking?.providerId === actorId
+      ? "provider"
+      : booking?.customerId === actorId
+        ? "customer"
+        : null;
+  // Someone else's booking looks exactly like a missing one.
+  if (!booking || !actor)
     throw new BookingError("Booking not found", "NOT_FOUND");
-  }
-  if (booking.status === "CANCELLED")
-    throw new BookingError("This booking is already cancelled", "NOT_ACTIVE");
-  if (booking.startsAt <= new Date())
-    throw new BookingError("This booking has already started", "PAST");
 
-  return prisma.booking.update({
-    where: { id: bookingId },
-    data: { status: "CANCELLED", cancelledAt: new Date() },
+  const now = new Date();
+  if (!allowedActions(booking, actor, now).includes(action)) {
+    if (booking.status === "CANCELLED")
+      throw new BookingError("This booking is already cancelled", "NOT_ACTIVE");
+    if (action === "cancel" && booking.startsAt <= now)
+      throw new BookingError("This booking has already started", "PAST");
+    throw new BookingError("That change isn't allowed for this booking", "NOT_ACTIVE");
+  }
+
+  // Only update if the status is still what we just checked, so two people acting at once can't both win.
+  const { count } = await prisma.booking.updateMany({
+    where: { id: booking.id, status: booking.status },
+    data: {
+      status: RESULT[action],
+      ...(action === "cancel" ? { cancelledAt: now } : {}),
+    },
+  });
+  if (count === 0)
+    throw new BookingError("This booking just changed. Refresh and try again.", "NOT_ACTIVE");
+
+  return prisma.booking.findUniqueOrThrow({
+    where: { id: booking.id },
     include: bookingInclude,
   });
+}
+
+/** Cancel a booking. The customer or the provider it belongs to may do so, until it starts. */
+export function cancelBooking(actorId: string, bookingId: string) {
+  return changeBookingStatus(actorId, bookingId, "cancel");
 }
 
 export async function getBookingForCustomer(

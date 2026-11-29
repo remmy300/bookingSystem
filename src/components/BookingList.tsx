@@ -12,7 +12,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
-import { Badge, Button, EmptyState, buttonClass, cn } from "@/components/ui";
+import { Alert, Badge, Button, EmptyState, buttonClass, cn } from "@/components/ui";
+import type { BookingStatus } from "@/generated/prisma/enums";
+import type { StatusAction } from "@/lib/bookingStatus";
 import { formatPrice, formatTimeRange, timeZoneLabel } from "@/lib/format";
 
 export type BookingItem = {
@@ -20,6 +22,8 @@ export type BookingItem = {
   startsAt: string;
   endsAt: string;
   bucket: "upcoming" | "past" | "cancelled";
+  status: BookingStatus;
+  actions: StatusAction[];
   serviceName: string;
 
   otherName: string;
@@ -35,6 +39,21 @@ const tabs = [
   { key: "past", label: "Past" },
   { key: "cancelled", label: "Cancelled" },
 ] as const;
+
+function StatusBadge({ status, bucket }: Pick<BookingItem, "status" | "bucket">) {
+  switch (status) {
+    case "PENDING":
+      return bucket === "past" ? <Badge>Expired</Badge> : <Badge tone="warning">Awaiting approval</Badge>;
+    case "CONFIRMED":
+      return <Badge tone="success">Confirmed</Badge>;
+    case "COMPLETED":
+      return <Badge>Completed</Badge>;
+    case "NO_SHOW":
+      return <Badge tone="danger">No-show</Badge>;
+    case "CANCELLED":
+      return <Badge tone="danger">Cancelled</Badge>;
+  }
+}
 
 function DateBlock({
   iso,
@@ -110,6 +129,26 @@ export default function BookingList({
     );
   }, [items, tab]);
 
+  const [updating, setUpdating] = useState<string | null>(null);
+
+  /** Confirm, completed, no-show. */
+  async function act(id: string, action: Exclude<StatusAction, "cancel">) {
+    setUpdating(`${id}:${action}`);
+    setError(null);
+    const res = await fetch(`/api/bookings/${id}/status`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    if (!res.ok)
+      setError(
+        (await res.json().catch(() => ({}))).error ??
+          "Couldn't update. Please try again.",
+      );
+    setUpdating(null);
+    router.refresh();
+  }
+
   async function cancel() {
     if (!cancelling) return;
     setBusy(true);
@@ -153,6 +192,12 @@ export default function BookingList({
           </button>
         ))}
       </div>
+
+      {error && !cancelling && (
+        <div className="mb-4">
+          <Alert>{error}</Alert>
+        </div>
+      )}
 
       {visible.length === 0 ? (
         tab === "upcoming" ? (
@@ -203,13 +248,7 @@ export default function BookingList({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-semibold">{b.serviceName}</h3>
-                    {b.bucket === "cancelled" && (
-                      <Badge tone="danger">Cancelled</Badge>
-                    )}
-                    {b.bucket === "past" && <Badge>Completed</Badge>}
-                    {b.bucket === "upcoming" && (
-                      <Badge tone="success">Confirmed</Badge>
-                    )}
+                    <StatusBadge status={b.status} bucket={b.bucket} />
                   </div>
                   <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
                     <Clock className="size-3.5" aria-hidden />{" "}
@@ -235,9 +274,41 @@ export default function BookingList({
                 </div>
               </div>
 
-              {b.bucket === "upcoming" && (
+              {b.actions.length > 0 && (
                 <div className="flex gap-2 sm:flex-col sm:items-stretch">
-                  {perspective === "customer" && (
+                  {b.actions.includes("confirm") && (
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      loading={updating === `${b.id}:confirm`}
+                      onClick={() => act(b.id, "confirm")}
+                    >
+                      Confirm
+                    </Button>
+                  )}
+                  {b.actions.includes("complete") && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="flex-1"
+                      loading={updating === `${b.id}:complete`}
+                      onClick={() => act(b.id, "complete")}
+                    >
+                      Mark completed
+                    </Button>
+                  )}
+                  {b.actions.includes("no_show") && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="flex-1"
+                      loading={updating === `${b.id}:no_show`}
+                      onClick={() => act(b.id, "no_show")}
+                    >
+                      No-show
+                    </Button>
+                  )}
+                  {perspective === "customer" && b.actions.includes("cancel") && (
                     <Link
                       href={`/bookings/${b.id}/reschedule`}
                       className={cn(
@@ -248,17 +319,19 @@ export default function BookingList({
                       Reschedule
                     </Link>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="flex-1 text-danger hover:text-danger"
-                    onClick={() => {
-                      setError(null);
-                      setCancelling(b);
-                    }}
-                  >
-                    Cancel
-                  </Button>
+                  {b.actions.includes("cancel") && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="flex-1 text-danger hover:text-danger"
+                      onClick={() => {
+                        setError(null);
+                        setCancelling(b);
+                      }}
+                    >
+                      {b.actions.includes("confirm") ? "Decline" : "Cancel"}
+                    </Button>
+                  )}
                 </div>
               )}
             </li>

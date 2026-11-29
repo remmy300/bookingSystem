@@ -19,6 +19,7 @@ export const serviceSchema = z.object({
     .refine((n) => n % 5 === 0, "Use a multiple of 5 minutes"),
   price: z.coerce.number().int("Whole amounts only").min(0, "Price can't be negative").max(10_000_000),
   currency: z.enum(CURRENCIES).default("KES"),
+  requiresApproval: z.boolean().optional(),
 });
 
 export const servicePatchSchema = serviceSchema.partial().extend({ isActive: z.boolean().optional() });

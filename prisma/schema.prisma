@@ -33,6 +33,8 @@ model Service {
   price           Int
   currency        String    @default("KES")
   isActive        Boolean   @default(true)
+  // When true, new bookings start as PENDING until the provider confirms them.
+  requiresApproval Boolean  @default(false)
   createdAt       DateTime  @default(now())
   providerId      String
   bookings        Booking[]
