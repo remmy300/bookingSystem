@@ -9,14 +9,14 @@ export function listActiveServices() {
   return prisma.service.findMany({
     where: { isActive: true },
     orderBy: [{ name: "asc" }],
-    include: { provider: { select: { name: true, timezone: true } } },
+    include: { provider: { select: { name: true, timezone: true, cancellationHours: true } } },
   });
 }
 
 export function getActiveService(id: string) {
   return prisma.service.findFirst({
     where: { id, isActive: true },
-    include: { provider: { select: { id: true, name: true, timezone: true } } },
+    include: { provider: { select: { id: true, name: true, timezone: true, cancellationHours: true } } },
   });
 }
 
@@ -61,6 +61,10 @@ export async function removeService(providerId: string, id: string) {
   }
   await prisma.service.delete({ where: { id } });
   return { archived: false };
+}
+
+export function setCancellationHours(providerId: string, cancellationHours: number) {
+  return prisma.user.update({ where: { id: providerId }, data: { cancellationHours } });
 }
 
 /* ------------------------------- availability ------------------------------ */

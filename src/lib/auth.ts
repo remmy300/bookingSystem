@@ -145,6 +145,13 @@ export async function requireUser(next?: string) {
   return session.user;
 }
 
+/** Admins only. Everyone else is sent home. Admin is never self-serve: see `npm run make-admin`. */
+export async function requireAdmin() {
+  const user = await requireUser("/admin");
+  if (user.role !== "ADMIN") redirect("/");
+  return user;
+}
+
 export async function requireProvider() {
   const user = await requireUser();
   if (!canProvide(user.role)) redirect("/");

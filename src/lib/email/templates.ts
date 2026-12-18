@@ -4,7 +4,7 @@
  */
 import { formatDate, formatPrice, formatTimeRange, timeZoneLabel } from "../format";
 
-export type BookingEvent = "created" | "confirmed" | "rescheduled" | "cancelled";
+export type BookingEvent = "created" | "confirmed" | "rescheduled" | "cancelled" | "reminder";
 
 export type BookingEmailData = {
   status: string;
@@ -15,8 +15,9 @@ export type BookingEmailData = {
   customerEmail: string;
   startsAt: Date;
   endsAt: Date;
-  /** The provider's timezone: the same one the site shows. */
-  timeZone: string;
+  /** Each person gets the times in their own timezone. */
+  providerTimeZone: string;
+  customerTimeZone: string;
   price: number;
   currency: string;
   notes: string | null;
@@ -70,21 +71,22 @@ function render(
 }
 
 export function bookingEmails(event: BookingEvent, b: BookingEmailData, options: Options = {}): Email[] {
-  const when = `${formatDate(b.startsAt, b.timeZone)}, ${formatTimeRange(b.startsAt, b.endsAt, b.timeZone)} (${timeZoneLabel(b.timeZone, b.startsAt)})`;
-  const short = `${b.serviceName}, ${formatDate(b.startsAt, b.timeZone, "short")}`;
+  const when = (tz: string) =>
+    `${formatDate(b.startsAt, tz)}, ${formatTimeRange(b.startsAt, b.endsAt, tz)} (${timeZoneLabel(tz, b.startsAt)})`;
+  const short = (tz: string) => `${b.serviceName}, ${formatDate(b.startsAt, tz, "short")}`;
   const pending = b.status === "PENDING";
   const base = options.appUrl?.replace(/\/$/, "");
 
   const toCustomer = (subject: string, message: string) =>
     render(
       b.customerEmail,
-      `${subject}: ${short}`,
+      `${subject}: ${short(b.customerTimeZone)}`,
       b.customerName,
       message,
       [
         ["Service", b.serviceName],
         ["With", b.providerName],
-        ["When", when],
+        ["When", when(b.customerTimeZone)],
         ["Price", formatPrice(b.price, b.currency)],
       ],
       base ? { href: `${base}/bookings`, label: "View my bookings" } : undefined,
@@ -93,13 +95,13 @@ export function bookingEmails(event: BookingEvent, b: BookingEmailData, options:
   const toProvider = (subject: string, message: string) =>
     render(
       b.providerEmail,
-      `${subject}: ${short}`,
+      `${subject}: ${short(b.providerTimeZone)}`,
       b.providerName,
       message,
       [
         ["Service", b.serviceName],
         ["Customer", `${b.customerName} (${b.customerEmail})`],
-        ["When", when],
+        ["When", when(b.providerTimeZone)],
         ...(b.notes ? ([["Notes", b.notes]] as [string, string][]) : []),
       ],
       base ? { href: `${base}/provider`, label: "Open dashboard" } : undefined,
@@ -116,6 +118,9 @@ export function bookingEmails(event: BookingEvent, b: BookingEmailData, options:
             toCustomer("Booking confirmed", "Your booking is confirmed."),
             toProvider("New booking", `${b.customerName} booked you.`),
           ];
+
+    case "reminder":
+      return [toCustomer("Reminder", "A friendly reminder: your appointment is coming up.")];
 
     case "confirmed":
       return [toCustomer("Booking confirmed", `${b.providerName} confirmed your booking.`)];

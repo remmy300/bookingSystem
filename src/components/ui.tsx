@@ -15,7 +15,7 @@ const base =
   "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 const variants: Record<Variant, string> = {
   primary: "bg-brand text-brand-fg hover:bg-brand-hover shadow-sm",
-  secondary: "border border-line bg-surface text-fg hover:bg-surface-2",
+  secondary: "border border-line bg-brand-soft text-fg hover:border-brand",
   ghost: "text-muted hover:bg-surface-2 hover:text-fg",
   danger: "bg-danger text-white hover:opacity-90 shadow-sm",
 };
@@ -51,7 +51,7 @@ export function Button({
 /* ---------------------------------- forms --------------------------------- */
 
 export const inputClass =
-  "block h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg placeholder:text-muted/70 transition-colors hover:border-muted/50 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:opacity-60 aria-[invalid=true]:border-danger";
+  "block h-10 w-full rounded-lg border border-line bg-page px-3 text-sm text-fg placeholder:text-muted/70 transition-colors hover:border-muted/50 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:opacity-60 aria-[invalid=true]:border-danger";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cn(inputClass, props.className)} />;

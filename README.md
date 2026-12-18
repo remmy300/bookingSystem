@@ -54,17 +54,61 @@ cancelling or declining is `DELETE /api/bookings/:id`.
 
 ## Email notifications (Resend)
 
-Set `RESEND_API_KEY` in `.env` (see `.env.example` for `EMAIL_FROM` and `APP_URL`).
+Set `RESEND_API_KEY` in `.env` (see `.env.example` for `EMAIL_FROM`, `APP_URL` and `CRON_SECRET`).
 
 | Event | Customer | Provider |
 | --- | --- | --- |
 | Booked (or requested) | yes | yes |
 | Provider approves | yes | |
 | Rescheduled | yes | yes |
+| Reminder, 24 hours before | yes | |
 | Cancelled or declined | yes | yes |
 
 Templates: `src/lib/email/templates.ts`. Sending: `src/lib/notifications.ts`, scheduled with `after()` from the API routes,
-so a mail failure never fails a booking; it is logged as `[email] ...` in the server terminal. Reminders are not built yet.
+so a mail failure never fails a booking; it is logged as `[email] ...` in the server terminal.
+Each person gets times in their own timezone.
+
+**Check that Resend works:** `npm run email:test -- you@example.com`. Until you verify a domain in Resend, use the email
+address of your Resend account (or `delivered@resend.dev`, Resend's sandbox inbox). Delivery status: https://resend.com/emails.
+
+### Reminders
+
+`GET /api/cron/reminders` emails every confirmed booking that starts within 24 hours and hasn't had a reminder yet.
+It needs `CRON_SECRET` in `.env` and the header `Authorization: Bearer <CRON_SECRET>`. Run it hourly:
+
+- Locally, by hand: `npm run reminders` (site must be running).
+- Windows Task Scheduler / cron: call that URL with the header every hour.
+- Vercel: add a cron in `vercel.json` (`{"crons":[{"path":"/api/cron/reminders","schedule":"0 * * * *"}]}`; hourly needs a paid plan).
+
+Running it more often than needed is harmless: each booking is claimed first, so nobody is emailed twice.
+
+## Cancellation policy
+
+Each provider sets how late customers may cancel or reschedule a **confirmed** booking (default 24 hours; "Availability" page).
+Inside that window the customer is told to contact the provider. Providers and admins can always cancel, and unanswered
+requests (pending) can always be withdrawn. The rules are in `src/lib/bookingStatus.ts`.
+
+## Admin dashboard
+
+`/admin` shows every provider's bookings: stats, a month calendar, the selected day's bookings (cancel, confirm, mark outcomes)
+and a **New booking** form for phone or walk-in customers. Admin is never self-serve:
+
+```bash
+npm run make-admin -- you@example.com   # then sign out and back in
+```
+
+## Time zones
+
+Instants are stored in UTC. Everyone sees times in their own browser's timezone, with the provider's time alongside when it differs.
+The booking calendar groups slots by the **viewer's** days (`GET /api/services/:id/availability?month=...&tz=...`).
+Provider working hours stay in the provider's timezone.
+
+## Validation
+
+The Zod schemas in `src/schemas/` run on the server (every API route) and in the browser (`src/lib/validate.ts`), so forms show the
+same messages instantly. The server never trusts the browser.
+
+## How double-booking
 
 ## How double-booking is prevented
 

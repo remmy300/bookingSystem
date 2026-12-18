@@ -11,7 +11,8 @@ const booking: BookingEmailData = {
   customerEmail: "alex@customer.test",
   startsAt: new Date("2026-12-01T07:00:00Z"),
   endsAt: new Date("2026-12-01T08:00:00Z"),
-  timeZone: "Africa/Nairobi",
+  providerTimeZone: "Africa/Nairobi",
+  customerTimeZone: "Africa/Nairobi",
   price: 1500,
   currency: "KES",
   notes: null,
@@ -24,6 +25,19 @@ test("a new booking emails the customer and the provider, with the provider's lo
   assert.match(customer.text, /10:00 – 11:00/);
   assert.equal(provider.to, "sam@provider.test");
   assert.match(provider.subject, /^New booking:/);
+});
+
+test("each person sees the time in their own timezone", () => {
+  const [customer, provider] = bookingEmails("created", { ...booking, customerTimeZone: "America/New_York" });
+  assert.match(customer.text, /02:00 – 03:00/);
+  assert.match(provider.text, /10:00 – 11:00/);
+});
+
+test("a reminder goes to the customer only", () => {
+  const emails = bookingEmails("reminder", booking);
+  assert.equal(emails.length, 1);
+  assert.equal(emails[0].to, "alex@customer.test");
+  assert.match(emails[0].subject, /^Reminder: Haircut/);
 });
 
 test("a pending booking is worded as a request", () => {

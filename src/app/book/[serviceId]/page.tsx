@@ -37,6 +37,7 @@ async function Flow({
       timeZone={service.provider.timezone}
       initialStart={initialStart}
       requiresApproval={service.requiresApproval}
+      cancellationHours={service.provider.cancellationHours}
       service={{
         id: service.id,
         name: service.name,

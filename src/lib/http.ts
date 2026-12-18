@@ -10,6 +10,7 @@ const STATUS: Record<BookingErrorCode, number> = {
   INVALID_SLOT: 422,
   SELF_BOOKING: 422,
   PAST: 422,
+  POLICY: 403,
 };
 
 /** Maps a domain error to a JSON response; rethrows anything unexpected (-> 500). */
@@ -49,14 +50,15 @@ export type GuardResult =
     }
   | { user?: undefined; response: NextResponse };
 
-/** Route-handler guard. `provider: true` also requires PROVIDER or ADMIN. */
+/** Route-handler guard. `provider: true` also requires PROVIDER or ADMIN; `admin: true` requires ADMIN. */
 export async function guard(
-  options: { provider?: boolean } = {},
+  options: { provider?: boolean; admin?: boolean } = {},
 ): Promise<GuardResult> {
   const user = await getSessionUser();
   if (!user) return { response: unauthorized() };
   if (options.provider && !canProvide(user.role))
     return { response: forbidden() };
+  if (options.admin && user.role !== "ADMIN") return { response: forbidden() };
   return { user };
 }
 

@@ -12,9 +12,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
+import { useDetectedTimeZone } from "@/components/TimezoneSelect";
 import { Alert, Badge, Button, EmptyState, buttonClass, cn } from "@/components/ui";
 import type { BookingStatus } from "@/generated/prisma/enums";
-import type { StatusAction } from "@/lib/bookingStatus";
+import type { Action, StatusAction } from "@/lib/bookingStatus";
 import { formatPrice, formatTimeRange, timeZoneLabel } from "@/lib/format";
 
 export type BookingItem = {
@@ -23,7 +24,10 @@ export type BookingItem = {
   endsAt: string;
   bucket: "upcoming" | "past" | "cancelled";
   status: BookingStatus;
-  actions: StatusAction[];
+  actions: Action[];
+  /** Notice window (hours) that is currently blocking this customer, if any. */
+  locked?: number;
+  providerName?: string;
   serviceName: string;
 
   otherName: string;
@@ -94,11 +98,15 @@ function DateBlock({
 export default function BookingList({
   items,
   perspective,
+  showAll = false,
 }: {
+  /** One flat list in time order, without the Upcoming/Past/Cancelled tabs. */
+  showAll?: boolean;
   items: BookingItem[];
-  perspective: "customer" | "provider";
+  perspective: "customer" | "provider" | "admin";
 }) {
   const router = useRouter();
+  const detected = useDetectedTimeZone(); // the viewer's own timezone, once the browser has told us
   const [tab, setTab] = useState<(typeof tabs)[number]["key"]>("upcoming");
   const [cancelling, setCancelling] = useState<BookingItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -120,6 +128,7 @@ export default function BookingList({
   );
 
   const visible = useMemo(() => {
+    if (showAll) return [...items].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
     const list = items.filter((i) => i.bucket === tab);
 
     return list.sort((a, b) =>
@@ -127,7 +136,7 @@ export default function BookingList({
         ? a.startsAt.localeCompare(b.startsAt)
         : b.startsAt.localeCompare(a.startsAt),
     );
-  }, [items, tab]);
+  }, [items, tab, showAll]);
 
   const [updating, setUpdating] = useState<string | null>(null);
 
@@ -170,6 +179,7 @@ export default function BookingList({
 
   return (
     <div>
+      {!showAll && (
       <div
         role="tablist"
         aria-label="Booking status"
@@ -192,6 +202,7 @@ export default function BookingList({
           </button>
         ))}
       </div>
+      )}
 
       {error && !cancelling && (
         <div className="mb-4">
@@ -200,7 +211,9 @@ export default function BookingList({
       )}
 
       {visible.length === 0 ? (
-        tab === "upcoming" ? (
+        showAll ? (
+          <EmptyState icon={<CalendarOff className="size-6" />} title="No bookings on this day" />
+        ) : tab === "upcoming" ? (
           <EmptyState
             icon={<CalendarPlus className="size-6" />}
             title={
@@ -242,7 +255,7 @@ export default function BookingList({
               <div className="flex flex-1 gap-4">
                 <DateBlock
                   iso={b.startsAt}
-                  timeZone={b.timeZone}
+                  timeZone={detected ?? b.timeZone}
                   muted={b.bucket !== "upcoming"}
                 />
                 <div className="min-w-0 flex-1">
@@ -252,11 +265,18 @@ export default function BookingList({
                   </div>
                   <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
                     <Clock className="size-3.5" aria-hidden />{" "}
-                    {formatTimeRange(b.startsAt, b.endsAt, b.timeZone)} ·{" "}
-                    {timeZoneLabel(b.timeZone, new Date(b.startsAt))}
+                    {formatTimeRange(b.startsAt, b.endsAt, detected ?? b.timeZone)} ·{" "}
+                    {timeZoneLabel(detected ?? b.timeZone, new Date(b.startsAt))}
+                    {detected && detected !== b.timeZone && (
+                      <span className="opacity-70">
+                        {" "}
+                        ({formatTimeRange(b.startsAt, b.endsAt, b.timeZone)} {timeZoneLabel(b.timeZone, new Date(b.startsAt))} for the provider)
+                      </span>
+                    )}
                   </p>
                   <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
                     <User className="size-3.5" aria-hidden /> {b.otherName}
+                    {b.providerName && <span>· with {b.providerName}</span>}
                     {b.otherEmail && (
                       <span className="truncate">· {b.otherEmail}</span>
                     )}
@@ -308,7 +328,7 @@ export default function BookingList({
                       No-show
                     </Button>
                   )}
-                  {perspective === "customer" && b.actions.includes("cancel") && (
+                  {perspective === "customer" && b.actions.includes("reschedule") && (
                     <Link
                       href={`/bookings/${b.id}/reschedule`}
                       className={cn(
@@ -333,6 +353,11 @@ export default function BookingList({
                     </Button>
                   )}
                 </div>
+              )}
+              {b.locked && (
+                <p className="text-xs text-muted sm:max-w-44">
+                  Changes close {b.locked} h before the start. Contact {b.otherName} to change it.
+                </p>
               )}
             </li>
           ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarCheck, CalendarDays, LayoutDashboard, LogOut, Menu, Scissors, Clock, X } from "lucide-react";
+import { CalendarCheck, CalendarDays, LayoutDashboard, LogOut, Menu, Scissors, Clock, ShieldCheck, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -17,7 +17,13 @@ function itemsFor(user: NavUser): NavItem[] {
   const mine: NavItem = { href: "/bookings", label: "My bookings", icon: <CalendarCheck className="size-4" />, match: (p) => p.startsWith("/bookings") };
   if (user.role === "CUSTOMER") return [browse, mine];
 
+  const admin: NavItem[] =
+    user.role === "ADMIN"
+      ? [{ href: "/admin", label: "Admin", icon: <ShieldCheck className="size-4" />, match: (p) => p.startsWith("/admin") }]
+      : [];
+
   return [
+    ...admin,
     { href: "/provider", label: "Dashboard", icon: <LayoutDashboard className="size-4" />, match: (p) => p === "/provider" },
     { href: "/provider/services", label: "Services", icon: <Scissors className="size-4" />, match: (p) => p.startsWith("/provider/services") },
     { href: "/provider/availability", label: "Availability", icon: <Clock className="size-4" />, match: (p) => p.startsWith("/provider/availability") },
@@ -43,7 +49,10 @@ export default function HeaderNav({ user }: { user: NavUser }) {
   const [open, setOpen] = useState(false);
   const items = itemsFor(user);
 
-  const link = (item: NavItem) => {
+  // On provider pages the sidebar carries these links on wide screens, so the header drops them there.
+  const inSidebar = (item: NavItem) => pathname.startsWith("/provider") && item.href.startsWith("/provider");
+
+  const link = (item: NavItem, extra?: string) => {
     const active = item.match ? item.match(pathname) : pathname === item.href;
     return (
       <Link
@@ -52,8 +61,9 @@ export default function HeaderNav({ user }: { user: NavUser }) {
         onClick={() => setOpen(false)}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-          active ? "bg-brand text-brand-fg shadow-sm" : "text-muted hover:bg-surface-2 hover:text-fg",
+          "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors",
+          active ? "border-line bg-brand-soft text-brand" : "border-transparent text-muted hover:text-fg",
+          extra,
         )}
       >
         {item.icon}
@@ -64,29 +74,27 @@ export default function HeaderNav({ user }: { user: NavUser }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-brand-fg">
-            <CalendarCheck className="size-5" aria-hidden />
+          <span aria-hidden className="flex size-8 items-center justify-center rounded-lg bg-brand font-headline text-base text-brand-fg">
+            B
           </span>
           Bookly
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">{items.map(link)}</nav>
+        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">{items.map((item) => link(item, inSidebar(item) ? "lg:hidden" : undefined))}</nav>
 
         <div className="hidden items-center gap-3 md:flex">
           {user ? (
             <>
-              <span className="flex items-center gap-2">
-                <span
-                  title={user.name}
-                  role="img"
-                  aria-label={`Signed in as ${user.name}`}
-                  className="flex size-9 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-brand"
-                >
+              <span className="flex items-center gap-2 border-l border-line pl-3">
+                <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-brand-hover text-xs font-semibold text-brand-fg">
                   {initials(user.name)}
                 </span>
-                {user.role !== "CUSTOMER" && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand">{user.role === "ADMIN" ? "Admin" : "Provider"}</span>}
+                <span className="flex flex-col leading-tight">
+                  <span className="text-xs font-semibold">{user.name}</span>
+                  <span className="text-xs text-muted">{user.role === "ADMIN" ? "Admin" : user.role === "PROVIDER" ? "Provider" : "Customer"}</span>
+                </span>
               </span>
               <form action={logoutAction}>
                 <button className={buttonClass({ size: "sm" })}>
@@ -115,7 +123,7 @@ export default function HeaderNav({ user }: { user: NavUser }) {
 
       {open && (
         <div id="mobile-menu" className="border-t border-line bg-surface px-4 py-3 md:hidden">
-          <nav aria-label="Mobile" className="flex flex-col gap-1">{items.map(link)}</nav>
+          <nav aria-label="Mobile" className="flex flex-col gap-1">{items.map((item) => link(item))}</nav>
           <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3">
             {user ? (
               <>

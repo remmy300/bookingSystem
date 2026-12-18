@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useDetectedTimeZone } from "@/components/TimezoneSelect";
 import {
   Alert,
   Badge,
@@ -23,6 +24,8 @@ import {
   buttonClass,
   cn,
 } from "@/components/ui";
+import { validate } from "@/lib/validate";
+import { createBookingSchema } from "@/schemas/booking";
 import {
   formatDate,
   formatDuration,
@@ -54,6 +57,8 @@ type Props = {
   initialStart?: string;
   /** The provider confirms each request before it is final. */
   requiresApproval?: boolean;
+  /** The provider's notice window, shown before confirming. */
+  cancellationHours?: number;
 };
 
 type Days = Record<string, string[]>;
@@ -184,14 +189,18 @@ function Step({
 export default function BookingFlow({
   mode,
   service,
-  timeZone,
+  timeZone: providerTimeZone,
   signedIn,
   bookingId,
   currentStartsAt,
   initialStart,
   requiresApproval,
+  cancellationHours,
 }: Props) {
   const router = useRouter();
+  // Everything is shown in the viewer's own timezone (the provider's until the browser's is known).
+  const detected = useDetectedTimeZone();
+  const timeZone = detected ?? providerTimeZone;
   const today = useMemo(() => localDay(new Date(), timeZone), [timeZone]);
   const thisMonth = today.slice(0, 7);
 
@@ -222,14 +231,15 @@ export default function BookingFlow({
   const touched = useRef(false); // once the person navigates themselves, stop auto-advancing months
   const advances = useRef(0);
 
-  const days = cache[month];
+  const cacheKey = `${timeZone}|${month}`;
+  const days = cache[cacheKey];
   const loading = !days && !loadError;
 
   /* ---- load a month of open times (cached per month) ---- */
   useEffect(() => {
     if (days) return;
     const ctrl = new AbortController();
-    const qs = new URLSearchParams({ month });
+    const qs = new URLSearchParams({ month, tz: timeZone });
     if (bookingId) qs.set("excludeBookingId", bookingId);
 
     fetch(`/api/services/${service.id}/availability?${qs}`, {
@@ -237,7 +247,7 @@ export default function BookingFlow({
     })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("load"))))
       .then((d: { days: Days }) => {
-        setCache((c) => ({ ...c, [month]: d.days }));
+        setCache((c) => ({ ...c, [cacheKey]: d.days }));
         // Nothing left this month and the person hasn't navigated: jump to the next month with openings.
         if (
           Object.keys(d.days).length === 0 &&
@@ -255,7 +265,7 @@ export default function BookingFlow({
           );
       });
     return () => ctrl.abort();
-  }, [month, days, service.id, bookingId, version]);
+  }, [month, days, service.id, bookingId, version, timeZone, cacheKey]);
 
   /* ---- smart defaults, derived rather than synced: restore a prior choice, else the first open day ---- */
   const defaultDate = useMemo(() => {
@@ -315,8 +325,12 @@ export default function BookingFlow({
 
   async function confirm() {
     if (!selectedStart) return;
-    setSubmitting(true);
     setError(null);
+    if (mode === "create") {
+      const check = validate(createBookingSchema, { serviceId: service.id, startsAt: selectedStart, notes: notes.trim() || undefined });
+      if (!check.ok) return setError(check.first);
+    }
+    setSubmitting(true);
     try {
       const res =
         mode === "create"
@@ -461,9 +475,14 @@ export default function BookingFlow({
               {formatDuration(service.durationMinutes)}
             </li>
             <li className="flex items-center gap-2 text-muted">
-              <Globe className="size-4" aria-hidden /> Times in{" "}
-              {timeZone.replaceAll("_", " ")} ({timeZoneLabel(timeZone)})
+              <Globe className="size-4" aria-hidden />{" "}
+              {detected ? "Your time" : "Times in"} {timeZone.replaceAll("_", " ")} ({timeZoneLabel(timeZone)})
             </li>
+            {detected && detected !== providerTimeZone && (
+              <li className="flex items-center gap-2 text-muted">
+                <Globe className="size-4" aria-hidden /> {service.providerName} is in {providerTimeZone.replaceAll("_", " ")}
+              </li>
+            )}
           </ul>
           <p className="mt-4 border-t border-line pt-4 text-2xl font-semibold">
             {formatPrice(service.price, service.currency)}
@@ -695,6 +714,13 @@ export default function BookingFlow({
               </div>
             )}
 
+            {cancellationHours !== undefined && (
+              <p className="mt-3 text-sm text-muted">
+                {cancellationHours > 0
+                  ? `Free cancellation or changes until ${cancellationHours} hours before the appointment.`
+                  : "You can cancel or change this any time before it starts."}
+              </p>
+            )}
             {requiresApproval && (
               <p className="mt-3 text-sm text-muted">
                 This is a request: {service.providerName} confirms it before it is final.

@@ -1,46 +1,26 @@
 @import "tailwindcss";
 
+/* Plum, warm-neutral palette and type scale from the supplied Kithbook mockups. */
 :root {
-  --page: #f6f7fb;
+  --page: #fff8f9;
   --surface: #ffffff;
-  --surface-2: #f1f3f9;
-  --fg: #0f172a;
-  --muted: #5b6577;
-  --line: #e3e7ef;
-  --brand: #4338ca;
-  --brand-hover: #3730a3;
-  --brand-soft: #eef0ff;
+  --surface-2: #f7ebef;
+  --fg: #201a1d;
+  --muted: #50434b;
+  --line: #d4c2cb;
+  --brand: #501644;
+  --brand-hover: #6b2d5c;
+  --brand-soft: #fdf0f5;
   --brand-fg: #ffffff;
-  --hero: #131a2a;
-  --success: #15803d;
-  --success-soft: #ecfdf3;
-  --danger: #b91c1c;
-  --danger-soft: #fef2f2;
-  --warning: #a16207;
-  --warning-soft: #fefce8;
+  --accent-soft: #ffdbca;
+  --accent-fg: #532200;
+  --success: #14532d;
+  --success-soft: #dcfce7;
+  --danger: #93000a;
+  --danger-soft: #ffdad6;
+  --warning: #78350f;
+  --warning-soft: #fef3c7;
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #0b0f1a;
-    --surface: #131a2a;
-    --surface-2: #1b2438;
-    --fg: #e8ecf5;
-    --muted: #9aa5ba;
-    --line: #26314a;
-    --brand: #818cf8;
-    --brand-hover: #a5b4fc;
-    --brand-soft: #1e2347;
-    --brand-fg: #0b0f1a;
-    --success: #4ade80;
-    --success-soft: #0f2a1a;
-    --danger: #f87171;
-    --danger-soft: #2b1214;
-    --warning: #facc15;
-    --warning-soft: #2a2410;
-    color-scheme: dark;
-  }
 }
 
 @theme inline {
@@ -54,16 +34,30 @@
   --color-brand-hover: var(--brand-hover);
   --color-brand-soft: var(--brand-soft);
   --color-brand-fg: var(--brand-fg);
-  --color-hero: var(--hero);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
-  --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-headline: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-spline), ui-monospace, monospace;
+  /* Tighter corners than Tailwind's defaults. */
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 12px;
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-headline);
+  }
 }
 
 html {

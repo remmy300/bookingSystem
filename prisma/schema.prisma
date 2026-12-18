@@ -18,6 +18,8 @@ model User {
   role               Role           @default(CUSTOMER)
   // IANA timezone. For providers, working hours are wall-clock times in this zone.
   timezone           String         @default("Africa/Nairobi")
+  // Customers can't cancel or move a confirmed booking closer to its start than this. 0 = no limit.
+  cancellationHours  Int            @default(24)
   Availability       Availability[]
   timeOff            TimeOff[]
   bookingsAsCustomer Booking[]      @relation("CustomerBookings")
@@ -51,6 +53,8 @@ model Booking {
   notes          String?
   priceAtBooking Int
   cancelledAt    DateTime?
+  // Set when the reminder email went out (or isn't needed), so it is never sent twice.
+  reminderSentAt DateTime?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   customerId     String

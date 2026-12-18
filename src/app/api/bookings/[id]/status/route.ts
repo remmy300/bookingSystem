@@ -16,7 +16,7 @@ export async function POST(request: Request, { params }: Ctx) {
 
   try {
     const { action } = parsed.data;
-    const booking = await changeBookingStatus(user.id, (await params).id, action);
+    const booking = await changeBookingStatus(user.id, (await params).id, action, { admin: user.role === "ADMIN" });
     // Completed and no-show are the provider's own records: no email.
     if (action === "confirm") after(() => notifyBooking(booking.id, "confirmed"));
     return NextResponse.json(booking);

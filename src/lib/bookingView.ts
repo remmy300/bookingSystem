@@ -1,12 +1,12 @@
 import type { BookingItem } from "@/components/BookingList";
 import type { listCustomerBookings } from "@/lib/bookingService";
-import { allowedActions } from "@/lib/bookingStatus";
+import { allowedActions, isLockedByPolicy } from "@/lib/bookingStatus";
 
 type Row = Awaited<ReturnType<typeof listCustomerBookings>>[number];
 
 export function toBookingItems(
   rows: Row[],
-  perspective: "customer" | "provider",
+  perspective: "customer" | "provider" | "admin",
   now: Date,
 ): BookingItem[] {
   return rows.map((b) => ({
@@ -15,7 +15,13 @@ export function toBookingItems(
     endsAt: b.endsAt.toISOString(),
     status: b.status,
     // Decided on the server, so the buttons shown always match what the API will accept.
-    actions: allowedActions(b, perspective, now),
+    actions: allowedActions(b, perspective === "customer" ? "customer" : "provider", now, b.provider.cancellationHours),
+    // Set when a customer is blocked only by the notice window, so the list can explain why.
+    locked:
+      perspective === "customer" && isLockedByPolicy(b, now, b.provider.cancellationHours)
+        ? b.provider.cancellationHours
+        : undefined,
+    providerName: perspective === "admin" ? b.provider.name : undefined,
     bucket:
       b.status === "CANCELLED"
         ? "cancelled"

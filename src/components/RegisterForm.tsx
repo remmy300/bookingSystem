@@ -1,32 +1,33 @@
 "use client";
 
-import { Briefcase, User } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { loginAction } from "@/app/(auth)/actions";
+import AuthTabs from "@/components/AuthTabs";
 import GoogleButton from "@/components/GoogleButton";
+import PasswordInput from "@/components/PasswordInput";
 import TimezoneSelect, {
   useDetectedTimeZone,
 } from "@/components/TimezoneSelect";
 import { Alert, Button, Field, Input, cn } from "@/components/ui";
+import { validate } from "@/lib/validate";
+import { registerSchema } from "@/schemas/auth";
 
 type Role = "CUSTOMER" | "PROVIDER";
 type FieldErrors = Record<string, string[] | undefined>;
 
-const roles: { value: Role; title: string; text: string; icon: typeof User }[] =
+const roles: { value: Role; title: string; text: string }[] =
   [
     {
       value: "CUSTOMER",
-      title: "I want to book",
-      text: "Find services and book a time",
-      icon: User,
+      title: "Customer",
+      text: "Book and manage visits",
     },
     {
       value: "PROVIDER",
-      title: "I offer services",
-      text: "Set your hours and get booked",
-      icon: Briefcase,
+      title: "Provider",
+      text: "Manage your schedule",
     },
   ];
 
@@ -45,6 +46,16 @@ export default function RegisterForm({ google = false }: { google?: boolean }) {
     const form = new FormData(e.currentTarget);
     setErrors({});
     setFormError(null);
+
+    // Same rules the server applies, checked first so mistakes show up instantly.
+    const check = validate(registerSchema, {
+      name: form.get("name"),
+      email: form.get("email"),
+      password: form.get("password"),
+      role,
+      timezone,
+    });
+    if (!check.ok) return setErrors(check.errors);
 
     startTransition(async () => {
       const res = await fetch("/api/register", {
@@ -79,7 +90,7 @@ export default function RegisterForm({ google = false }: { google?: boolean }) {
 
   return (
     <>
-      {google && <GoogleButton next={next} role={role} timezone={timezone} />}
+      <AuthTabs active="register" next={next} />
       <form onSubmit={onSubmit} className="space-y-5" noValidate>
         {formError && <Alert>{formError}</Alert>}
 
@@ -88,32 +99,16 @@ export default function RegisterForm({ google = false }: { google?: boolean }) {
             I am joining as
           </legend>
           <div className="grid grid-cols-2 gap-3">
-            {roles.map(({ value, title, text, icon: Icon }) => (
+            {roles.map(({ value, title, text }) => (
               <label
                 key={value}
                 className={cn(
-                  "cursor-pointer rounded-xl border p-3 transition-colors has-focus-visible outline-2 has- focus-visible:outline-brand",
-                  role === value
-                    ? "border-brand bg-brand-soft"
-                    : "border-line hover:bg-surface-2",
+                  "cursor-pointer rounded-lg border-2 p-2 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-brand",
+                  role === value ? "border-brand bg-brand-soft" : "border-line hover:border-brand",
                 )}
               >
-                <input
-                  type="radio"
-                  name="role"
-                  value={value}
-                  checked={role === value}
-                  onChange={() => setRole(value)}
-                  className="sr-only pl-9 focus:border-line! focus:ring-0! focus:outline-none! focus-visible:outline-none "
-                />
-                <Icon
-                  className={cn(
-                    "mb-2 size-5",
-                    role === value ? "text-brand" : "text-muted",
-                  )}
-                  aria-hidden
-                />
-                <span className="block text-sm font-semibold">{title}</span>
+                <input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)} className="sr-only" />
+                <span className={cn("block text-sm font-semibold", role === value && "text-brand")}>{title}</span>
                 <span className="block text-xs text-muted">{text}</span>
               </label>
             ))}
@@ -127,7 +122,6 @@ export default function RegisterForm({ google = false }: { google?: boolean }) {
             autoComplete="name"
             placeholder="Jane Wanjiru"
             aria-invalid={!!err("name")}
-            className="pl-9 focus:border-line! focus:ring-0! focus:outline-none! focus-visible:outline-none"
           />
         </Field>
         <Field label="Email" error={err("email")}>
@@ -138,7 +132,6 @@ export default function RegisterForm({ google = false }: { google?: boolean }) {
             autoComplete="email"
             placeholder="you@example.com"
             aria-invalid={!!err("email")}
-            className="pl-9 focus:border-line! focus:ring-0! focus:outline-none! focus-visible:outline-none"
           />
         </Field>
         <Field
@@ -146,14 +139,12 @@ export default function RegisterForm({ google = false }: { google?: boolean }) {
           hint="At least 8 characters"
           error={err("password")}
         >
-          <Input
+          <PasswordInput
             name="password"
-            type="password"
             required
             minLength={8}
             autoComplete="new-password"
             aria-invalid={!!err("password")}
-            className="pl-9 focus:border-line! focus:ring-0! focus:outline-none! focus-visible:outline-none"
           />
         </Field>
 
@@ -180,6 +171,7 @@ export default function RegisterForm({ google = false }: { google?: boolean }) {
           </Link>
         </p>
       </form>
+      {google && <GoogleButton next={next} role={role} timezone={timezone} />}
     </>
   );
 }

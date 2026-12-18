@@ -43,7 +43,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   const { user, response } = await guard();
   if (response) return response;
   try {
-    const booking = await cancelBooking(user.id, (await params).id);
+    const booking = await cancelBooking(user.id, (await params).id, { admin: user.role === "ADMIN" });
     after(() => notifyBooking(booking.id, "cancelled", user.id));
     return NextResponse.json(booking);
   } catch (error) {

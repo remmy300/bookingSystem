@@ -15,6 +15,9 @@
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
+    "make-admin": "tsx scripts/make-admin.ts",
+    "email:test": "node --env-file=.env scripts/email-test.mjs",
+    "reminders": "node --env-file=.env scripts/send-reminders.mjs",
     "test": "tsx --test src/lib/*.test.ts src/lib/email/*.test.ts"
   },
   "dependencies": {
@@ -23,7 +26,7 @@
     "bcryptjs": "^3.0.3",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.76.0",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "next-auth": "^5.0.0-beta.32",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -37,7 +40,7 @@
     "@types/react-dom": "^19",
     "dotenv": "^18.0.9",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",

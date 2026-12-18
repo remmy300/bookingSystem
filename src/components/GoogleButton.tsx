@@ -35,7 +35,14 @@ export default function GoogleButton({
   timezone?: string;
 }) {
   return (
-    <div className="mb-5">
+    <div className="mt-4">
+      <div
+        className="mb-4 flex items-center gap-3 text-xs text-muted"
+        role="separator"
+      >
+        <span className="h-px flex-1 bg-line" /> or{" "}
+        <span className="h-px flex-1 bg-line" />
+      </div>
       <form action={googleAction}>
         <input type="hidden" name="next" value={next} />
         {role && <input type="hidden" name="role" value={role} />}
@@ -47,13 +54,6 @@ export default function GoogleButton({
           <GoogleLogo /> Continue with Google
         </button>
       </form>
-      <div
-        className="mt-5 flex items-center gap-3 text-xs text-muted"
-        role="separator"
-      >
-        <span className="h-px flex-1 bg-line" /> or{" "}
-        <span className="h-px flex-1 bg-line" />
-      </div>
     </div>
   );
 }

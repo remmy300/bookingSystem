@@ -1,23 +1,21 @@
 "use client";
 
-import { CalendarOff, Coffee, Copy, Plus, Trash2 } from "lucide-react";
+import { Coffee, Copy, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import TimezoneSelect from "@/components/TimezoneSelect";
-import { Alert, Button, Card, EmptyState, Field, Input, cn } from "@/components/ui";
+import { Alert, Button, Card, Field, Input, cn } from "@/components/ui";
 import { formatCalendarDate } from "@/lib/format";
 import { DAY_NAMES, DEFAULT_BREAK, type DaySchedule } from "@/lib/schedule";
+import { validate } from "@/lib/validate";
+import { daySchema, timeOffSchema } from "@/schemas/provider";
 
 export type TimeOffItem = { id: string; startDate: string; endDate: string; reason: string | null };
 
+/** The server's own day rules, so the message here is exactly what the API would send. */
 function validateDay(d: DaySchedule): string | null {
-  if (!d.isOpen) return null;
-  if (d.start >= d.end) return "Closing time must be after opening time";
-  if (d.breakStart !== null || d.breakEnd !== null) {
-    if (!d.breakStart || !d.breakEnd || d.breakStart >= d.breakEnd) return "Break must end after it starts";
-    if (d.breakStart <= d.start || d.breakEnd >= d.end) return "Break must sit inside working hours";
-  }
-  return null;
+  const result = daySchema.safeParse(d);
+  return result.success ? null : result.error.issues[0].message;
 }
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -35,7 +33,7 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
   );
 }
 
-function WeekEditor({ initialWeek, initialTimezone }: { initialWeek: DaySchedule[]; initialTimezone: string }) {
+function WeekEditor({ initialWeek, initialTimezone, providerName }: { initialWeek: DaySchedule[]; initialTimezone: string; providerName: string }) {
   const router = useRouter();
   const [week, setWeek] = useState(initialWeek);
   const [timezone, setTimezone] = useState(initialTimezone);
@@ -76,8 +74,12 @@ function WeekEditor({ initialWeek, initialTimezone }: { initialWeek: DaySchedule
   const openDays = week.filter((d) => d.isOpen).length;
 
   return (
-    <Card className="p-5 sm:p-6">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <Card className="p-4">
+      <div className="mb-4 border-b border-line pb-3">
+        <h2 className="font-semibold">{providerName}</h2>
+        <p className="text-xs text-muted">Weekly hours and recurring breaks</p>
+      </div>
+      <div className="mb-2 flex flex-wrap items-end justify-between gap-4">
         <Field label="Timezone" hint="Hours below are in this timezone." className="w-full sm:w-80">
           <TimezoneSelect value={timezone} onChange={(tz) => { setTimezone(tz); setMessage(null); }} />
         </Field>
@@ -105,7 +107,7 @@ function WeekEditor({ initialWeek, initialTimezone }: { initialWeek: DaySchedule
                       <Input type="time" value={d.end} onChange={(e) => patch(i, { end: e.target.value })} aria-label={`${name} closes`} className="w-32" aria-invalid={!!error} />
                     </div>
                     {hasBreak ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Coffee className="size-4 shrink-0 text-muted" aria-hidden />
                         <span className="text-sm text-muted">Break</span>
                         <Input type="time" value={d.breakStart ?? ""} onChange={(e) => patch(i, { breakStart: e.target.value })} aria-label={`${name} break starts`} className="w-32" />
@@ -135,7 +137,7 @@ function WeekEditor({ initialWeek, initialTimezone }: { initialWeek: DaySchedule
       {message && <div className="mt-4"><Alert tone={message.tone}>{message.text}</Alert></div>}
 
       <div className="mt-6 flex justify-end">
-        <Button size="lg" onClick={save} loading={saving}>Save working hours</Button>
+        <Button onClick={save} loading={saving}>Save hours</Button>
       </div>
     </Card>
   );
@@ -152,12 +154,15 @@ function TimeOffManager({ items }: { items: TimeOffItem[] }) {
     const form = e.currentTarget;
     const f = new FormData(form);
     const startDate = String(f.get("startDate"));
-    setPending(true);
+    const values = { startDate, endDate: String(f.get("endDate") || startDate), reason: f.get("reason") };
     setError(null);
+    const check = validate(timeOffSchema, values);
+    if (!check.ok) return setError(check.first);
+    setPending(true);
     const res = await fetch("/api/provider/time-off", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ startDate, endDate: String(f.get("endDate") || startDate), reason: f.get("reason") }),
+      body: JSON.stringify(values),
     });
     setPending(false);
     if (res.ok) {
@@ -174,8 +179,9 @@ function TimeOffManager({ items }: { items: TimeOffItem[] }) {
   }
 
   return (
-    <Card className="p-5 sm:p-6">
-      <form onSubmit={add} className="grid gap-4 sm:grid-cols-[1fr_1fr_1.5fr_auto] sm:items-end">
+    <Card className="p-4">
+      <h2 className="mb-3 font-semibold">Days off &amp; closures</h2>
+      <form onSubmit={add} className="grid gap-3">
         <Field label="From"><Input type="date" name="startDate" required /></Field>
         <Field label="To (optional)"><Input type="date" name="endDate" /></Field>
         <Field label="Reason (optional)"><Input name="reason" maxLength={100} placeholder="Public holiday, vacation…" /></Field>
@@ -183,13 +189,13 @@ function TimeOffManager({ items }: { items: TimeOffItem[] }) {
       </form>
       {error && <div className="mt-4"><Alert>{error}</Alert></div>}
 
-      <div className="mt-6">
+      <div className="mt-4">
         {items.length === 0 ? (
-          <EmptyState icon={<CalendarOff className="size-6" />} title="No days off scheduled">Add holidays or vacation and customers won&apos;t be able to book those days.</EmptyState>
+          <p className="text-sm text-muted">No days off scheduled. Add holidays and customers can&apos;t book those days.</p>
         ) : (
-          <ul className="divide-y divide-line rounded-xl border border-line">
+          <ul className="space-y-2">
             {items.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-4 px-4 py-3">
+              <li key={t.id} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-brand-soft p-2">
                 <div>
                   <p className="font-medium">
                     {formatCalendarDate(t.startDate)}
@@ -209,19 +215,15 @@ function TimeOffManager({ items }: { items: TimeOffItem[] }) {
   );
 }
 
-export default function AvailabilityEditor({ week, timezone, timeOff }: { week: DaySchedule[]; timezone: string; timeOff: TimeOffItem[] }) {
+export default function AvailabilityEditor({ week, timezone, providerName, timeOff }: { week: DaySchedule[]; timezone: string; providerName: string; timeOff: TimeOffItem[] }) {
   return (
-    <div className="space-y-10">
-      <section aria-labelledby="hours">
-        <h2 id="hours" className="mb-1 text-xl font-semibold">Weekly hours</h2>
-        <p className="mb-4 text-sm text-muted">When you&apos;re open. Add a break to block lunch or any gap in the day.</p>
-        <WeekEditor initialWeek={week} initialTimezone={timezone} />
-      </section>
-      <section aria-labelledby="off">
-        <h2 id="off" className="mb-1 text-xl font-semibold">Days off</h2>
-        <p className="mb-4 text-sm text-muted">Block whole days for holidays or time away.</p>
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+      <div className="xl:col-span-8">
+        <WeekEditor initialWeek={week} initialTimezone={timezone} providerName={providerName} />
+      </div>
+      <div className="xl:col-span-4">
         <TimeOffManager items={timeOff} />
-      </section>
+      </div>
     </div>
   );
 }

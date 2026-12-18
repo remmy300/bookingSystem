@@ -2,10 +2,14 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { loginAction, type LoginState } from "@/app/(auth)/actions";
+import AuthTabs from "@/components/AuthTabs";
 import GoogleButton from "@/components/GoogleButton";
+import PasswordInput from "@/components/PasswordInput";
 import { Alert, Button, Field, Input } from "@/components/ui";
+import { validate, type FieldErrors } from "@/lib/validate";
+import { loginSchema } from "@/schemas/auth";
 
 export default function LoginForm({ google = false }: { google?: boolean }) {
   const params = useSearchParams();
@@ -15,11 +19,20 @@ export default function LoginForm({ google = false }: { google?: boolean }) {
     loginAction,
     {},
   );
+  const [errors, setErrors] = useState<FieldErrors>({});
+
+  // Check with the shared schema first; only a valid form reaches the server action.
+  function onSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+    const f = new FormData(e.currentTarget);
+    const check = validate(loginSchema, { email: f.get("email"), password: f.get("password") });
+    setErrors(check.ok ? {} : check.errors);
+    if (!check.ok) e.preventDefault();
+  }
 
   return (
     <>
-      {google && <GoogleButton next={next} />}
-      <form action={action} className="space-y-5">
+      <AuthTabs active="login" next={next} />
+      <form action={action} onSubmit={onSubmit} noValidate className="space-y-5">
         <input type="hidden" name="next" value={next} />
         {state.error && <Alert>{state.error}</Alert>}
         {!state.error && oauthError && (
@@ -28,7 +41,7 @@ export default function LoginForm({ google = false }: { google?: boolean }) {
             email and password.
           </Alert>
         )}
-        <Field label="Email">
+        <Field label="Email" error={errors.email?.[0]}>
           <Input
             name="email"
             type="email"
@@ -36,21 +49,18 @@ export default function LoginForm({ google = false }: { google?: boolean }) {
             autoComplete="email"
             autoFocus
             placeholder="you@example.com"
-            className="pl-9 focus:border-line! focus:ring-0! focus:outline-none! focus-visible:outline-none"
           />
         </Field>
-        <Field label="Password">
-          <Input
+        <Field label="Password" error={errors.password?.[0]}>
+          <PasswordInput
             name="password"
-            type="password"
             required
             autoComplete="current-password"
             placeholder="••••••••"
-            className="pl-9 focus:border-line! focus:ring-0! focus:outline-none! focus-visible:outline-none"
           />
         </Field>
         <Button type="submit" full size="lg" loading={pending}>
-          {pending ? "Signing in" : "Sign in"}
+          {pending ? "Signing in" : "Sign in to Bookly"}
         </Button>
         <p className="text-center text-sm text-muted">
           New here?{" "}
@@ -64,6 +74,7 @@ export default function LoginForm({ google = false }: { google?: boolean }) {
           </Link>
         </p>
       </form>
+      {google && <GoogleButton next={next} />}
     </>
   );
 }

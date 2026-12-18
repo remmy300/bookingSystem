@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { isValidTimeZone } from "@/lib/slots";
+import { NOTICE_HOURS_OPTIONS } from "@/lib/bookingStatus";
+import { isValidTimeZone } from "@/lib/timezone";
 
 export const CURRENCIES = ["KES", "USD", "EUR", "GBP"] as const;
 
@@ -10,7 +11,7 @@ export const serviceSchema = z.object({
     .trim()
     .max(500, "Keep the description under 500 characters")
     .optional()
-    .transform((v) => v || undefined),
+    .transform((v) => (v === undefined ? undefined : v || null)),
   durationMinutes: z.coerce
     .number()
     .int("Whole minutes only")
@@ -28,7 +29,7 @@ export type ServiceInput = z.infer<typeof serviceSchema>;
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm");
 
-const daySchema = z
+export const daySchema = z
   .object({
     dayOfWeek: z.number().int().min(0).max(6),
     isOpen: z.boolean(),
@@ -72,5 +73,12 @@ export const timeOffSchema = z
       .transform((v) => v || undefined),
   })
   .refine((v) => v.endDate >= v.startDate, { path: ["endDate"], message: "End date can't be before the start date" });
+
+export const policySchema = z.object({
+  cancellationHours: z
+    .number()
+    .int()
+    .refine((h) => (NOTICE_HOURS_OPTIONS as readonly number[]).includes(h), "Choose one of the listed options"),
+});
 
 export type TimeOffInput = z.infer<typeof timeOffSchema>;

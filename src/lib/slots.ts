@@ -1,7 +1,8 @@
 import { TZDate } from "@date-fns/tz";
 
-/** Used when a provider has not chosen a timezone. */
-export const DEFAULT_TIMEZONE = "Africa/Nairobi";
+import { DEFAULT_TIMEZONE } from "./timezone";
+
+export { DEFAULT_TIMEZONE, isValidTimeZone } from "./timezone";
 
 type Rule = { startTime: string; endTime: string };
 type Busy = { startsAt: Date; endsAt: Date };
@@ -88,11 +89,29 @@ export function datesInMonth(month: string): string[] {
   return Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
 }
 
-export function isValidTimeZone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: tz });
-    return true;
-  } catch {
-    return false;
+/** `month` ("YYYY-MM") as dates, plus `pad` extra days on each side. */
+export function paddedDates(month: string, pad: number): string[] {
+  const dates = datesInMonth(month);
+  const shift = (date: string, days: number) =>
+    new Date(new Date(`${date}T12:00:00Z`).getTime() + days * 86_400_000).toISOString().slice(0, 10);
+  return [
+    ...Array.from({ length: pad }, (_, i) => shift(dates[0], i - pad)),
+    ...dates,
+    ...Array.from({ length: pad }, (_, i) => shift(dates[dates.length - 1], i + 1)),
+  ];
+}
+
+/**
+ * Group instants by the calendar day they fall on in `timeZone`. With `month`, keep only that
+ * month's days. The same instant can be different days in different zones: 23:30 in Nairobi is
+ * 15:30 the same day in New York, but 02:00 in Nairobi is still the previous evening there.
+ */
+export function groupByLocalDate(instants: Date[], timeZone: string, month?: string): Record<string, Date[]> {
+  const out: Record<string, Date[]> = {};
+  for (const instant of [...instants].sort((a, b) => a.getTime() - b.getTime())) {
+    const date = localDate(instant, timeZone);
+    if (month && !date.startsWith(month)) continue;
+    (out[date] ??= []).push(instant);
   }
+  return out;
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowRight, Clock, Search, SearchX, User } from "lucide-react";
-import Link from "next/link";
-import { useMemo, useState } from "react";
-import { EmptyState, Input, buttonClass } from "@/components/ui";
+import { Search, SearchX } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import QuickBook from "@/components/QuickBook";
+import { Button, EmptyState, Input, Select, cn } from "@/components/ui";
 import { formatDuration, formatPrice } from "@/lib/format";
 
 export type BrowseService = {
@@ -14,54 +14,99 @@ export type BrowseService = {
   price: number;
   currency: string;
   providerName: string;
+  timeZone: string;
+  cancellationHours: number;
+  requiresApproval: boolean;
 };
+
+type Sort = "name" | "price" | "duration";
 
 export default function ServiceBrowser({ services }: { services: BrowseService[] }) {
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("name");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return services;
-    return services.filter((s) => `${s.name} ${s.providerName} ${s.description ?? ""}`.toLowerCase().includes(q));
-  }, [services, query]);
+    const matches = q ? services.filter((s) => `${s.name} ${s.providerName} ${s.description ?? ""}`.toLowerCase().includes(q)) : [...services];
+    return matches.sort((a, b) => (sort === "price" ? a.price - b.price : sort === "duration" ? a.durationMinutes - b.durationMinutes : a.name.localeCompare(b.name)));
+  }, [services, query, sort]);
+
+  // The panel follows the chosen card, or the first one still visible after searching.
+  const selected = results.find((s) => s.id === selectedId) ?? results[0];
+
+  function select(id: string) {
+    setSelectedId(id);
+    // On narrow screens the panel sits below the list, so bring it into view.
+    if (!window.matchMedia("(min-width: 1024px)").matches) panel.current?.scrollIntoView({ behavior: "smooth" });
+  }
 
   return (
     <div>
-      <div className="relative mb-6 max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search services or providers"
-          aria-label="Search services or providers"
-          className="pl-9 focus:border-line! focus:ring-0! focus:outline-none! focus-visible:outline-none!"
-        />
-      </div>
+      <section aria-label="Search and sort" className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:justify-between">
+        <div className="relative sm:w-96">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search service or provider..."
+            aria-label="Search services or providers"
+            className="pl-9"
+          />
+        </div>
+        <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort services" className="sm:w-52">
+          <option value="name">Sort: name</option>
+          <option value="price">Price: low to high</option>
+          <option value="duration">Shortest first</option>
+        </Select>
+      </section>
 
-      {results.length === 0 ? (
+      {!selected ? (
         <EmptyState icon={<SearchX className="size-6" />} title="No matches">
           Nothing matches “{query}”. Try a different word.
         </EmptyState>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((s) => (
-            <li key={s.id} className="flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm transition-shadow hover:shadow-md">
-              <h3 className="text-lg font-semibold tracking-tight">{s.name}</h3>
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted"><User className="size-3.5" aria-hidden /> {s.providerName}</p>
-              <p className="mt-3 line-clamp-3 flex-1 text-sm text-muted">{s.description ?? "No description provided."}</p>
-              <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
-                <div>
-                  <p className="text-lg font-semibold">{formatPrice(s.price, s.currency)}</p>
-                  <p className="flex items-center gap-1 text-xs text-muted"><Clock className="size-3" aria-hidden /> {formatDuration(s.durationMinutes)}</p>
-                </div>
-                <Link href={`/book/${s.id}`} className={buttonClass({ size: "sm" })}>
-                  Book <ArrowRight className="size-4" aria-hidden />
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="grid items-start gap-6 lg:grid-cols-12">
+          <section aria-label="Available services" className="grid gap-4 md:grid-cols-2 lg:col-span-8">
+            {results.map((s) => {
+              const active = s.id === selected.id;
+              return (
+                <article key={s.id} className={cn("flex h-full flex-col justify-between gap-4 rounded-xl border-2 bg-surface p-4", active ? "border-brand" : "border-line")}>
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-brand-soft font-headline font-semibold text-brand">
+                          {s.providerName.charAt(0).toUpperCase()}
+                        </span>
+                        <p className="truncate text-xs font-semibold text-brand">{s.providerName}</p>
+                      </div>
+                      <span className="shrink-0 font-semibold tabular-nums">{formatPrice(s.price, s.currency)}</span>
+                    </div>
+                    <div>
+                      <h2 className="font-sans font-semibold">{s.name}</h2>
+                      <p className="mt-1 line-clamp-3 text-sm text-muted">{s.description ?? "No description provided."}</p>
+                    </div>
+                  </div>
+                  <footer className="flex items-center justify-between gap-2 border-t border-line pt-2">
+                    <span className="font-mono text-xs text-muted">
+                      {formatDuration(s.durationMinutes)}
+                      {s.requiresApproval && " · needs approval"}
+                    </span>
+                    <Button size="sm" variant={active ? "primary" : "secondary"} aria-pressed={active} aria-label={`Select ${s.name}`} onClick={() => select(s.id)}>
+                      {active ? "Selected" : "Select"}
+                    </Button>
+                  </footer>
+                </article>
+              );
+            })}
+          </section>
+
+          <div ref={panel} className="scroll-mt-24 lg:sticky lg:top-24 lg:col-span-4">
+            <QuickBook key={selected.id} service={selected} />
+          </div>
+        </div>
       )}
     </div>
   );
