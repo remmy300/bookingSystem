@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import PolicyEditor from "@/components/PolicyEditor";
 import ServiceManager from "@/components/ServiceManager";
+import TimezoneChip from "@/components/TimezoneChip";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { requireProvider } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -37,7 +38,7 @@ async function Services() {
 export default function ServicesPage() {
   return (
     <>
-      <PageHeader title="Services & availability" description="What customers can book: name, duration and price." />
+      <PageHeader title="Services & availability" description="What customers can book: name, duration and price." meta={<TimezoneChip />} />
       <Suspense fallback={<div className="space-y-3"><Skeleton className="h-28" /><Skeleton className="h-28" /></div>}>
         <Services />
       </Suspense>

@@ -8,7 +8,7 @@ export function listBookableServices() {
   return prisma.service.findMany({
     where: { isActive: true },
     orderBy: [{ name: "asc" }],
-    include: { provider: { select: { name: true } } },
+    include: { provider: { select: { id: true, name: true } } },
   });
 }
 

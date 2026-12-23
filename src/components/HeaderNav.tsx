@@ -1,20 +1,21 @@
 "use client";
 
-import { CalendarCheck, CalendarDays, LayoutDashboard, LogOut, Menu, Scissors, Clock, ShieldCheck, X } from "lucide-react";
+import { CalendarCheck, CalendarDays, Clock, LayoutDashboard, LogOut, Menu, Scissors, ShieldCheck, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import TimezoneChip from "@/components/TimezoneChip";
 import { buttonClass, cn } from "@/components/ui";
 
 type NavUser = { name: string; role: "CUSTOMER" | "PROVIDER" | "ADMIN" } | null;
-type NavItem = { href: string; label: string; icon: ReactNode; match?: (path: string) => boolean };
+type NavItem = { href: string; label: string; icon: ReactNode; match?: (path: string) => boolean; count?: number };
 
-function itemsFor(user: NavUser): NavItem[] {
-  const browse: NavItem = { href: "/", label: "Browse", icon: <CalendarDays className="size-4" />, match: (p) => p === "/" || p.startsWith("/book") };
+function itemsFor(user: NavUser, upcoming: number): NavItem[] {
+  const browse: NavItem = { href: "/", label: user?.role === "CUSTOMER" ? "Book a service" : "Browse", icon: <CalendarDays className="size-4" />, match: (p) => p === "/" || p.startsWith("/book") };
   if (!user) return [browse];
 
-  const mine: NavItem = { href: "/bookings", label: "My bookings", icon: <CalendarCheck className="size-4" />, match: (p) => p.startsWith("/bookings") };
+  const mine: NavItem = { href: "/bookings", label: "My bookings", icon: <CalendarCheck className="size-4" />, match: (p) => p.startsWith("/bookings"), count: upcoming };
   if (user.role === "CUSTOMER") return [browse, mine];
 
   const admin: NavItem[] =
@@ -44,13 +45,14 @@ export function HeaderSkeleton() {
   return <div aria-hidden className="h-16 border-b border-line bg-surface" />;
 }
 
-export default function HeaderNav({ user }: { user: NavUser }) {
+export default function HeaderNav({ user, upcoming = 0 }: { user: NavUser; upcoming?: number }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const items = itemsFor(user);
+  const items = itemsFor(user, upcoming);
 
-  // On provider pages the sidebar carries these links on wide screens, so the header drops them there.
-  const inSidebar = (item: NavItem) => pathname.startsWith("/provider") && item.href.startsWith("/provider");
+  // On provider and admin pages the sidebar carries these links on wide screens, so the header drops them there.
+  const inConsole = pathname.startsWith("/provider") || pathname.startsWith("/admin");
+  const inSidebar = (item: NavItem) => inConsole && (item.href.startsWith("/provider") || item.href === "/admin");
 
   const link = (item: NavItem, extra?: string) => {
     const active = item.match ? item.match(pathname) : pathname === item.href;
@@ -68,6 +70,11 @@ export default function HeaderNav({ user }: { user: NavUser }) {
       >
         {item.icon}
         {item.label}
+        {item.count ? (
+          <span aria-label={`${item.count} upcoming`} className="rounded-full bg-surface-2 px-2 py-0.5 text-xs tabular-nums text-fg">
+            {item.count}
+          </span>
+        ) : null}
       </Link>
     );
   };
@@ -87,6 +94,7 @@ export default function HeaderNav({ user }: { user: NavUser }) {
         <div className="hidden items-center gap-3 md:flex">
           {user ? (
             <>
+              <TimezoneChip className="hidden lg:inline-flex" />
               <span className="flex items-center gap-2 border-l border-line pl-3">
                 <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-brand-hover text-xs font-semibold text-brand-fg">
                   {initials(user.name)}

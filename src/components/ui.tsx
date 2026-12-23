@@ -51,7 +51,7 @@ export function Button({
 /* ---------------------------------- forms --------------------------------- */
 
 export const inputClass =
-  "block h-10 w-full rounded-lg border border-line bg-page px-3 text-sm text-fg placeholder:text-muted/70 transition-colors hover:border-muted/50 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:opacity-60 aria-[invalid=true]:border-danger";
+  "block h-10 w-full rounded-lg border border-line bg-page px-3 text-sm text-fg placeholder:text-muted/70 transition-colors hover:border-muted/50 focus:outline-none disabled:opacity-60 aria-[invalid=true]:border-danger";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cn(inputClass, props.className)} />;
@@ -115,11 +115,14 @@ export function Alert({ tone = "danger", children }: { tone?: "danger" | "succes
   );
 }
 
-export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+export function PageHeader({ title, description, action, meta }: { title: string; description?: string; action?: ReactNode; meta?: ReactNode }) {
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+          {meta}
+        </div>
         {description && <p className="mt-1.5 max-w-2xl text-muted">{description}</p>}
       </div>
       {action}

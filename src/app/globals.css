@@ -72,7 +72,27 @@ body {
   min-height: 100vh;
 }
 
-/* Visible keyboard focus everywhere. */
+/* Hero backdrop: deep plum with soft radial glows. */
+.bg-hero {
+  background-color: var(--brand);
+  background-image:
+    radial-gradient(60% 80% at 100% 0%, rgb(255 219 202 / 0.28), transparent 60%),
+    radial-gradient(50% 70% at 0% 100%, rgb(107 45 92 / 0.9), transparent 70%),
+    linear-gradient(135deg, #3a0f32 0%, var(--brand) 55%, var(--brand-hover) 100%);
+}
+
+/* Form fields don't draw a focus border, outline or glow when clicked or tabbed to. */
+input:focus,
+input:focus-visible,
+select:focus,
+select:focus-visible,
+textarea:focus,
+textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Visible keyboard focus everywhere else. */
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;

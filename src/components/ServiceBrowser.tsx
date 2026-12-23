@@ -20,18 +20,28 @@ export type BrowseService = {
 };
 
 type Sort = "name" | "price" | "duration";
+type Length = "all" | "short" | "medium" | "long";
+
+const LENGTHS: { value: Length; label: string; test: (minutes: number) => boolean }[] = [
+  { value: "all", label: "All", test: () => true },
+  { value: "short", label: "Under 30 min", test: (m) => m < 30 },
+  { value: "medium", label: "30–60 min", test: (m) => m >= 30 && m <= 60 },
+  { value: "long", label: "Over 1 h", test: (m) => m > 60 },
+];
 
 export default function ServiceBrowser({ services }: { services: BrowseService[] }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("name");
+  const [length, setLength] = useState<Length>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const matches = q ? services.filter((s) => `${s.name} ${s.providerName} ${s.description ?? ""}`.toLowerCase().includes(q)) : [...services];
+    const fits = LENGTHS.find((l) => l.value === length)!.test;
+    const matches = services.filter((s) => fits(s.durationMinutes) && (!q || `${s.name} ${s.providerName} ${s.description ?? ""}`.toLowerCase().includes(q)));
     return matches.sort((a, b) => (sort === "price" ? a.price - b.price : sort === "duration" ? a.durationMinutes - b.durationMinutes : a.name.localeCompare(b.name)));
-  }, [services, query, sort]);
+  }, [services, query, sort, length]);
 
   // The panel follows the chosen card, or the first one still visible after searching.
   const selected = results.find((s) => s.id === selectedId) ?? results[0];
@@ -44,8 +54,8 @@ export default function ServiceBrowser({ services }: { services: BrowseService[]
 
   return (
     <div>
-      <section aria-label="Search and sort" className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:justify-between">
-        <div className="relative sm:w-96">
+      <section aria-label="Search and filter" className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative lg:w-96">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <Input
             type="search"
@@ -56,7 +66,20 @@ export default function ServiceBrowser({ services }: { services: BrowseService[]
             className="pl-9"
           />
         </div>
-        <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort services" className="sm:w-52">
+        <div role="group" aria-label="Filter by length" className="flex flex-wrap gap-1 rounded-lg border border-line bg-surface-2 p-1">
+          {LENGTHS.map((l) => (
+            <button
+              key={l.value}
+              type="button"
+              aria-pressed={l.value === length}
+              onClick={() => setLength(l.value)}
+              className={cn("rounded-md px-3 py-1 text-xs font-semibold transition-colors", l.value === length ? "bg-surface text-brand shadow-sm" : "text-muted hover:text-fg")}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+        <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort services" className="lg:w-52">
           <option value="name">Sort: name</option>
           <option value="price">Price: low to high</option>
           <option value="duration">Shortest first</option>
@@ -65,7 +88,7 @@ export default function ServiceBrowser({ services }: { services: BrowseService[]
 
       {!selected ? (
         <EmptyState icon={<SearchX className="size-6" />} title="No matches">
-          Nothing matches “{query}”. Try a different word.
+          {query ? `Nothing matches “${query}”.` : "No services fit this filter."} Try a different word or filter.
         </EmptyState>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-12">

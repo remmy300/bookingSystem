@@ -450,6 +450,13 @@ export function listCustomerBookings(customerId: string) {
   });
 }
 
+/** Bookings the customer still has coming up (confirmed or awaiting approval). For the nav badge. */
+export function countUpcomingCustomerBookings(customerId: string) {
+  return prisma.booking.count({
+    where: { customerId, status: { in: ["CONFIRMED", "PENDING"] }, startsAt: { gte: new Date() } },
+  });
+}
+
 export function listProviderBookings(providerId: string) {
   return prisma.booking.findMany({
     where: { providerId },

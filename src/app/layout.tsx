@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Instrument_Sans, Plus_Jakarta_Sans, Spline_Sans_Mono } from "next/font/google";
+import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import Header from "@/components/Header";
 import { HeaderSkeleton } from "@/components/HeaderNav";
@@ -28,8 +29,21 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
           {children}
         </main>
-        <footer className="border-t border-line py-6 text-center text-sm text-muted">
-          Bookly: simple, conflict-free scheduling.
+        <footer className="border-t border-line bg-surface">
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div>
+              <p className="font-semibold">Bookly</p>
+              <p className="text-sm text-muted">Simple, conflict-free scheduling.</p>
+            </div>
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+              <Link href="/#services" className="hover:text-brand">Browse services</Link>
+              <Link href="/bookings" className="hover:text-brand">My bookings</Link>
+              <Link href="/register" className="hover:text-brand">Become a provider</Link>
+            </nav>
+          </div>
+          <p className="border-t border-line py-4 text-center text-xs text-muted">
+            © Bookly. All rights reserved.
+          </p>
         </footer>
       </body>
     </html>

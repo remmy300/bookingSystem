@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import AvailabilityEditor from "@/components/AvailabilityEditor";
 import SetupTabs from "@/components/SetupTabs";
+import TimezoneChip from "@/components/TimezoneChip";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { requireProvider } from "@/lib/auth";
 import { getProviderAvailability, listTimeOff } from "@/lib/providerService";
@@ -39,7 +40,7 @@ async function Availability() {
 export default function AvailabilityPage() {
   return (
     <>
-      <PageHeader title="Services & availability" description="Set the hours customers can book you, plus breaks and days off." />
+      <PageHeader title="Services & availability" description="Set the hours customers can book you, plus breaks and days off." meta={<TimezoneChip />} />
       <div className="mb-6">
         <SetupTabs active="availability" />
       </div>

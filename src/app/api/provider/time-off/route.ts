@@ -17,5 +17,10 @@ export async function POST(request: Request) {
   const parsed = timeOffSchema.safeParse(await readJson(request));
   if (!parsed.success) return badRequest(parsed.error);
 
-  return NextResponse.json(await addTimeOff(user.id, parsed.data), { status: 201 });
+  try {
+    return NextResponse.json(await addTimeOff(user.id, parsed.data), { status: 201 });
+  } catch (error) {
+    console.error("Could not save time off", error);
+    return NextResponse.json({ error: "Couldn't save the days off. Please try again." }, { status: 500 });
+  }
 }

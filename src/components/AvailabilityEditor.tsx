@@ -148,6 +148,7 @@ function TimeOffManager({ items }: { items: TimeOffItem[] }) {
   const [pending, setPending] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function add(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -156,19 +157,30 @@ function TimeOffManager({ items }: { items: TimeOffItem[] }) {
     const startDate = String(f.get("startDate"));
     const values = { startDate, endDate: String(f.get("endDate") || startDate), reason: f.get("reason") };
     setError(null);
+    setNotice(null);
     const check = validate(timeOffSchema, values);
     if (!check.ok) return setError(check.first);
     setPending(true);
-    const res = await fetch("/api/provider/time-off", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(values),
-    });
-    setPending(false);
-    if (res.ok) {
-      form.reset();
-      router.refresh();
-    } else setError((await res.json().catch(() => ({}))).error ?? "Couldn't add days off.");
+    try {
+      const res = await fetch("/api/provider/time-off", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+      if (res.ok) {
+        form.reset();
+        setNotice("Days off saved. Customers can't book those dates.");
+        router.refresh();
+      } else if (res.status === 401) {
+        setError("Your session has expired. Please sign in again.");
+      } else {
+        setError((await res.json().catch(() => ({}))).error ?? `Couldn't save the days off (error ${res.status}).`);
+      }
+    } catch {
+      setError("Couldn't reach the server. Check your connection and try again.");
+    } finally {
+      setPending(false);
+    }
   }
 
   async function remove(id: string) {
@@ -188,6 +200,7 @@ function TimeOffManager({ items }: { items: TimeOffItem[] }) {
         <Button type="submit" loading={pending}><Plus className="size-4" aria-hidden /> Add days off</Button>
       </form>
       {error && <div className="mt-4"><Alert>{error}</Alert></div>}
+      {notice && <div className="mt-4"><Alert tone="success">{notice}</Alert></div>}
 
       <div className="mt-4">
         {items.length === 0 ? (
